@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>구구단 두더지 게임 (기회 시스템)</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+            margin-top: 50px;
+        }
+        h1 {
+            color: #333;
+        }
+        /* 점수, 버튼, 기회를 한 줄에 배치하기 위한 컨테이너 */
+        #game-info {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px; /* 요소 사이의 간격 */
+            margin-bottom: 20px;
+        }
+        #score-board {
+            font-size: 24px;
+            font-weight: bold;
+        }
+        #life-board {
+            font-size: 30px; /* 이모지 크기를 키움 */
+            letter-spacing: 5px; /* 이모지 사이 간격 */
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            cursor: pointer;
+            border: none;
+            background-color: #4CAF50;
+            color: white;
+            border-radius: 5px;
+        }
+        #game-board {
+            width: 330px;
+            height: 330px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+        .hole {
+            width: 100px;
+            height: 100px;
+            background-color: #a58e72;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            border: 5px solid #8b735b;
+        }
+        .mole {
+            width: 80px;
+            height: 80px;
+            background-color: #5c4033;
+            border-radius: 50%;
+            position: absolute;
+            bottom: -100px;
+            left: 10px;
+            transition: bottom 0.3s;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            user-select: none; /* 텍스트 선택 방지 */
+        }
+        .mole.up {
+            bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>구구단 두더지 게임</h1>
+    <div id="game-info">
+        <div id="score-board">점수: <span id="score">0</span></div>
+        <button id="startButton">게임 시작</button>
+        <div id="life-board"></div>
+    </div>
+    <div id="game-board"></div>
+
+    <script>
+        const gameBoard = document.getElementById('game-board');
+        const scoreBoard = document.getElementById('score');
+        const lifeBoard = document.getElementById('life-board');
+        const startButton = document.getElementById('startButton');
+
+        let score = 0;
+        let lives = 0;
+        let moles = [];
+        let gameInterval;
+        let isGameRunning = false;
+
+        // 9개의 두더지 구멍 생성
+        for (let i = 0; i < 9; i++) {
+            let hole = document.createElement('div');
+            hole.classList.add('hole');
+            let mole = document.createElement('div');
+            mole.classList.add('mole');
+            mole.dataset.correct = "false";
+            mole.addEventListener('click', whack);
+            hole.appendChild(mole);
+            gameBoard.appendChild(hole);
+            moles.push(mole);
+        }
+
+        // 게임 시작 버튼 이벤트
+        startButton.addEventListener('click', startGame);
+
+        function startGame() {
+            if (isGameRunning) return;
+            isGameRunning = true;
+            score = 0;
+            lives = 3;
+            scoreBoard.textContent = score;
+            updateLivesDisplay();
+
+            startButton.disabled = true;
+            gameInterval = setInterval(popUp, 2000); // 2초마다 새로운 두더지
+        }
+
+        function updateLivesDisplay() {
+            lifeBoard.innerHTML = ''; // 기존 내용을 비움
+            for (let i = 0; i < lives; i++) {
+                lifeBoard.innerHTML += '🐹'; // 남은 기회만큼 두더지 이모지 추가
+            }
+        }
+
+        function popUp() {
+            const availableMoles = moles.filter(mole => !mole.classList.contains('up'));
+            if (availableMoles.length === 0) return;
+
+            const randomIndex = Math.floor(Math.random() * availableMoles.length);
+            const randomMole = availableMoles[randomIndex];
+
+            const num1 = Math.floor(Math.random() * 9) + 1;
+            const num2 = Math.floor(Math.random() * 9) + 1;
+            const isCorrect = Math.random() > 0.5;
+
+            if (isCorrect) {
+                randomMole.textContent = `${num1} × ${num2} = ${num1 * num2}`;
+                randomMole.dataset.correct = "true";
+            } else {
+                let wrongAnswer;
+                do {
+                    const offset = Math.random() > 0.5 ? 1 : -1;
+                    wrongAnswer = num1 * num2 + (Math.floor(Math.random() * 3) + 1) * offset;
+                } while (wrongAnswer === num1 * num2 || wrongAnswer <= 0);
+                randomMole.textContent = `${num1} × ${num2} = ${wrongAnswer}`;
+                randomMole.dataset.correct = "false";
+            }
+
+            randomMole.classList.add('up');
+
+            setTimeout(() => {
+                randomMole.classList.remove('up');
+            }, 3000); // 3초 후에 사라짐
+        }
+
+        function whack(event) {
+            if (!event.target.classList.contains('up') || !isGameRunning) return;
+
+            if (event.target.dataset.correct === "true") {
+                score++;
+                scoreBoard.textContent = score;
+            } else {
+                // 틀린 두더지를 클릭했을 때
+                lives--;
+                updateLivesDisplay();
+                if (lives <= 0) {
+                    gameOver();
+                }
+            }
+            event.target.classList.remove('up');
+        }
+
+        function gameOver() {
+            isGameRunning = false;
+            clearInterval(gameInterval); // 두더지 생성 중단
+            alert(`게임 종료! 최종 점수는 ${score}점 입니다.`);
+            startButton.disabled = false; // 게임 시작 버튼 다시 활성화
+            // 화면에 남아있는 모든 두더지를 숨김
+            moles.forEach(mole => mole.classList.remove('up'));
+        }
+    </script>
+
+</body>
+</html>
